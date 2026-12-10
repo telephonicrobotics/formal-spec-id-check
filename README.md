@@ -44,6 +44,13 @@ Query
    || event(LeakedAK(pubAK_5)) 
    || event(LeakedEK(pubEK_6)) 
    || event(LeakedLTK(pubLTK_6)) is false.
+   
+Query 
+  not (event(ClientFinRecent1WayAgr(ID_S_4,pubLTK_6,psk_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2,cr_2,sr_2)) 
+    && event(ClientRANew(NULL_ID,NULL_pubkey,pubAK_5,pubEK_6,dev_state,ev)) && event(ClientStateEvKc(ev,kc_4)) 
+    && event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)) 
+    && event(ServerRA(ID_S_4,pubKey,pubAK_5,pubEK_6,dev_state,ev))) 
+  is false.
 
 Query 
   not (event(ClientStateEv(ev,gxy_2)) && 
@@ -65,15 +72,19 @@ Query
        event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)))
   is false.
 
-(**********************************************************************)
-(* Agreement of composition (RA + TLS) parameters - should be true *)
-(**********************************************************************)
+(************************************************************************)
+(* GC-2 Agreement of composition (RA + TLS) parameters - should be true *)
+(************************************************************************)
+
 Query 
-      inj-event(ClientComp(ID_S_4,pubLTK_6,psk_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2,cr_2,sr_2,pubEK_6,dev_state)) 
-  ==> inj-event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)) 
-  || event(ServerChoosesKEX(cr_2,sr_2,DHE_13(WeakDH,e))) 
-  || event(LeakedAK(pubAK_5)) 
-  is true.
+    inj-event(ClientFinRecent1WayAgr(ID_S_4,pubLTK_6,psk_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2,cr_2,sr_2)) 
+     && event(ClientRANew(NULL_ID,NULL_pubkey,pubAK_5,pubEK_6,dev_state,ev)) 
+     && event(ClientStateEvKc(ev,kc_4)) ==>
+   (inj-event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)) 
+     && event(ServerRA(ID_S_4,pubKey,pubAK_5,pubEK_6,dev_state,ev))) 
+   || event(ServerChoosesKEX(cr_2,sr_2,DHE_13(WeakDH,e))) 
+   || event(LeakedAK(pubAK_5)) 
+   is true.
 
 (*************************************************************************)
 (* G-RA1, G-RA2 Integrity and Freshness of Evidence Key - should be true *)

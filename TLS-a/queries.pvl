@@ -6,10 +6,10 @@
   Protocol can run without any attacker interference (exclude all weaknesses).
 Formalization: ClientFinishedWithID && PreServerFinishedWithBothPub ==> All weaknesses *)
 (* should be false (confirms event is reachable) *)
-query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
+query pubEK,pubKey:pubkey,dev_state:bitstring,quote:bitstring,
       cr:random, sr:random, cr':random, sr':random,
       ID:identity,pubLTK:pubkey,pubAK:pubkey,
-      psk:preSharedKey, e:element,
+      psk:preSharedKey, e:element, ev:bitstring,
       offer:params, mode:params, ID_S:identity,
       kc:ae_key,ks:ae_key,ems:bitstring,rms:bitstring;
   event(ClientFinishedWithID(ID,pubLTK,pubAK,psk,cr,sr,offer,mode,kc,ks,ems,rms)) &&
@@ -20,6 +20,16 @@ query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
   event(LeakedAK(pubAK)) ||
   event(LeakedEK(pubEK)) ||
   event(LeakedLTK(pubLTK))
+;
+
+(* Reachability - should be false *)
+  (event(ClientFinRecent1WayAgr(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,rms,cr,sr))
+    && event(ClientRANew(NULL_ID,NULL_pubkey,pubAK,pubEK,dev_state,ev)) 
+    && event(ClientStateEvKc(ev,kc)))
+  &&
+  (event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems)) 
+    && event(ServerRA(ID_S,pubKey,pubAK,pubEK,dev_state,ev)))
+  ==> false
 .
 
 (* Reachability - should be false *)
@@ -40,10 +50,10 @@ query ev:bitstring,kc:ae_key;
       event(ServerStateEvKc(ev,kc))
 .
 
-query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
+query pubEK,pubKey:pubkey,dev_state:bitstring,quote:bitstring,
       cr:random, sr:random, cr':random, sr':random,
       ID:identity,pubLTK:pubkey,pubAK:pubkey,
-      psk:preSharedKey, e:element,
+      psk:preSharedKey, e:element, gxy,ev: bitstring,
       offer:params, mode:params, ID_S:identity,
       kc:ae_key,ks:ae_key,ems:bitstring,rms:bitstring;
 
@@ -72,9 +82,14 @@ Interpretation of result: Session-bound attestation using a trusted AK provides 
 *)
 
       (* Result: true - The property continues to hold when pubAK is universally quantified *)
-      inj-event(ClientComp(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,rms,cr,sr,pubEK,dev_state)) ==> 
-      inj-event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems))
-      || event(ServerChoosesKEX(cr,sr,DHE_13(WeakDH,e))) 
+      inj-event(ClientFinRecent1WayAgr(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,rms,cr,sr))
+      && event(ClientRANew(NULL_ID,NULL_pubkey,pubAK,pubEK,dev_state,ev)) 
+      && event(ClientStateEvKc(ev,kc))
+      ==>
+      inj-event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems)) 
+      && event(ServerRA(ID_S,pubKey,pubAK,pubEK,dev_state,ev))
+
+      || event(ServerChoosesKEX(cr,sr,DHE_13(WeakDH,e)))
       || event(LeakedAK(pubAK))
 .
 
