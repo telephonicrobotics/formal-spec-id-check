@@ -19,6 +19,10 @@
 
 <div align="left">
 
+### To run
+
+`proverif -lib tls-lib-simple.pvl -lib queries.pvl tls13-multiagent.pv`
+
 ### Verification results
 
 See [full diff](https://github.com/telephonicrobotics/formal-spec-id-check/commit/5f1db218eb4402437a18fef492061b6b419a7cbb) for specific changes to original model to achieve these results.
@@ -113,9 +117,111 @@ Query event(ClientStateEvKc(ev,kc1)) &&
 --------------------------------------------------------------
 ```
 
-### To run
-
-`proverif -lib tls-lib-simple.pvl -lib queries.pvl tls13-multiagent.pv`
+```diff
+--- original/tls-lib-simple.pvl
++++ updated/tls-lib-simple.pvl
+@@ -260,8 +260,8 @@
+ fun CH(random,params,random):msg [data].  (* ClientHello *)
+ fun SH(random,params):msg [data].  (* ServerHello *)
+ (* EncryptedExtensions msg not modelled *)
+-(*  CRT(pubEK ,quote    ,selfsign ) *)
+-fun CRT(pubkey,bitstring,bitstring):msg [data].  (* Certificate message of TLS *)
++(*  CRT(pubEK ,quote    ,ID_S ) *)
++fun CRT(pubkey,bitstring,identity):msg [data].  (* Certificate message of TLS *)
+ fun CV(bitstring):msg [data].  (* CertificateVerify *)
+ fun CV_Ext(bitstring,bitstring):msg [data].  (* Extended CertificateVerify *)
+ fun FIN(bitstring):msg [data].  (* Finished *)
+@@ -418,6 +418,7 @@
+ 
+ free mesg:bitstring [private].
+ 
++(* See query.pvl for current queries
+ (**********************************************************************)
+ (* Sanity Checks (Reachability props): should all be false (confirms event is reachable) *)
+ (**********************************************************************)
+@@ -864,6 +865,16 @@
+       event(LeakedAK(pubAK)) ||
+       event(LeakedEK(pubEK))
+ .
++*)
++
++(* See queries.pvl *)
++event ClientStateEv(bitstring,bitstring).
++event ServerStateEv(bitstring,bitstring).
++
++event ClientStateEvKch(bitstring,ae_key).
++event ServerStateEvKch(bitstring,ae_key).
++
++event ClientStateEvKc(bitstring,ae_key).
++event ServerStateEvKc(bitstring,ae_key).
+ 
+ (********************************************************)
+ (* Client *)
+@@ -895,16 +906,16 @@
+ 
+   let gxy = e2b(dh_exp(g,gy,x)) in  (* represents (EC)DHE in Key Derivation [Sec. 7.1, RFC8446] *)
+   let (hs:bitstring,kch:ae_key,ksh:ae_key,kcm:mac_key,ksm:mac_key) = kdf_hs(es,gxy,log_SH) in
+-  in(io,CRT(pubEK,quote,selfsign));  (* receive Certificate message *)
++  in(io,CRT(pubEK,quote,=ID_S));  (* receive Certificate message *)
+ 
+   let (dataSign:bitstring, sig:bitstring) = quote in  (* check quote format *)
+     let (ar_rec:random,rdata:bitstring,dev_status1:bitstring) = dataSign in  (* check dataSign format *)
+   if ar_rec = ar then  (* check attestation nonce *)
+   if verify(pubAK,dataSign,sig) = true then  (* check signatures on Quote *)
+   if dev_status1 = dev_statusRef then  (*check measurements against Ref. Values *)
+-  if rdata = hash(hash_algo,p2b(pubEK)) then  (* compare hashes *)
++  if rdata = (log_SH,pubEK,ID_S) then  (* compare hashes *)
+   (* event Appraised(log_SH); *)
+   (* event AcceptedRdata(dev_status1); *)
+-  let log_CRT = (log_SH,CRT(pubEK,quote,selfsign)) in  (* after this step, log_CRT contains sent ClientHello || received ServerHello || received Certificate *)
++  let log_CRT = (log_SH,CRT(pubEK,quote,ID_S)) in  (* after this step, log_CRT contains sent ClientHello || received ServerHello || received Certificate *)
+ 
+   in(io,CV(s));  (* receive CertificateVerify message *)
+   if verify(pubEK,hash(shash_algo,log_CRT),s) = true then  (* log_CRT contains msgs up to Certificate *)
+@@ -938,6 +949,9 @@
+     event ClientRAWithoutAK(pubEK,dev_status1,quote);    
+     event ClientRANew(NULL_ID,NULL_pubkey,pubAK,pubEK,dev_status1,quote);
+     event ClientID(ID_S,gxy);
++    event ClientStateEvKc(quote,kc);    
++    event ClientStateEvKch(quote,kch);
++    event ClientStateEv(quote,gxy);
+     (* insert clientSession(cr,sr,psk,offer,mode,kc,ks,ems,rms);  kc and ks are passed to appData via this table *)
+     out(io,FIN(m2))  (* send ClientFinished message *)
+ 
+@@ -978,7 +992,7 @@
+   event ServerID(ID_S,gxy);
+ 
+   (* Evidence generation *)
+-  let rdata = hash(StrongHash,p2b(pubEK)) in (* rdata = hash(pubEK) *)
++  let rdata = (log_SH,pubEK,ID_S) in (* rdata = hash(pubEK) *)
+   (* model of dev_status (measurements): input from adversary *)
+   (* Lets the adversary instantiate any desired VM 
+       but only the one with correct measurements will be accepted at Verifier *)
+@@ -994,8 +1008,8 @@
+   event ServerRA(ID_S,pubLTK,pubAK,pubEK,dev_status1,quote);  
+   event ServerRA2(pubAK,pubEK,dev_status1);
+   event ServerRAWithoutAK(pubEK,dev_status1,quote);
+-  out(io,CRT(pubEK,quote,selfsign));  (* Send Certificate message *)
+-  let log_CRT = (log_SH,CRT(pubEK,quote,selfsign)) in  (* received ClientHello || sent ServerHello || sent Certificate *)
++  out(io,CRT(pubEK,quote,ID_S));  (* Send Certificate message *)
++  let log_CRT = (log_SH,CRT(pubEK,quote,ID_S)) in  (* received ClientHello || sent ServerHello || sent Certificate *)
+ 
+   (* CertificateVerify message *)
+   let sg     = sign(privEK ,hash(hash_algo,log_CRT)) in  (* A signature over the value Transcript-Hash(Handshake Context, Certificate) [Sec. 4.4, RFC8446] using LTK; Handshake Context via first row of table in Sec. 4.4 of RFC8446. log_CRT contains Handshake Context, Certificate. *)
+@@ -1021,7 +1035,10 @@
+   in(io,FIN(m2));  (* Receive client Finished message *)
+   if m2 = hmac(StrongHash,kcm,log_SFIN) then  (* kcm represents kcm; check mac of finished from client *)
+     let log_CFIN = (log_SFIN,FIN(m2)) in  (* received ClientHello || sent ServerHello || sent Certificate || sent CertificateVerify || sent ServerFinished || received ClientFinished *)
+     let rms =  kdf_psk(ms,log_CFIN) in
+-  event ServerFinished(cr,sr,psk,pubLTK,offer,mode,kc,ks,ems,rms)
++  event ServerFinished(cr,sr,psk,pubLTK,offer,mode,kc,ks,ems,rms);
++  event ServerStateEvKc(quote,kc);
++  event ServerStateEvKch(quote,kch);
++  event ServerStateEv(quote,gxy)
+   (* insert serverSession(cr,sr,psk,offer,mode,kc,ks,ems,rms);  kc and ks are passed to appData via this table *)
+ 
+ ).
+```
 
 ### Acknowledgements
 
