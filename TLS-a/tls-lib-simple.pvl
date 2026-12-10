@@ -37,8 +37,8 @@ const G: element [data].
 
 fun dh_ideal(element,bitstring):element.
 equation forall x:bitstring, y:bitstring;
-	 dh_ideal(dh_ideal(G,x),y) =
-	 dh_ideal(dh_ideal(G,y),x).
+     dh_ideal(dh_ideal(G,x),y) =
+     dh_ideal(dh_ideal(G,y),x).
 
 (* Rewrite rules with "otherwise" are evaluated sequentially,
 i.e., first condition will be checked first and if satisfied, it returns its value.
@@ -259,8 +259,8 @@ fun nego(tls_typ,kex_alg,hash_alg,ev_typ): params [data].
 fun CH(random,params,random):msg [data].  (* ClientHello *)
 fun SH(random,params):msg [data].  (* ServerHello *)
 (* EncryptedExtensions msg not modelled *)
-(*  CRT(pubEK ,quote    ,ID_S ) *)
-fun CRT(pubkey,bitstring,identity):msg [data].  (* Certificate message of TLS *)
+(*  CRT(pubEK ,quote    ,selfsign ) *)
+fun CRT(pubkey,bitstring,bitstring):msg [data].  (* Certificate message of TLS *)
 fun CV(bitstring):msg [data].  (* CertificateVerify *)
 fun CV_Ext(bitstring,bitstring):msg [data].  (* Extended CertificateVerify *)
 fun FIN(bitstring):msg [data].  (* Finished *)
@@ -348,10 +348,10 @@ event ServerChoosesATLS(random,random,tls_typ).
 (* Old: PreServerFinished(cr,sr,psk,pubLTK,offer,mode,kc,ks,ems) *)
 (* New: PreServerFinishedWithID(ID,pubLTK,pubAK,psk,cr,sr,offer,mode,kc,ks,ems) *)
 event PreServerFinished(pubkey,
-			preSharedKey,
+            preSharedKey,
       random,random,
-			params,params,
-			ae_key,ae_key,bitstring).
+            params,params,
+            ae_key,ae_key,bitstring).
 event PreServerFinishedAliveness(identity). (* ID_S *)
 (* PreServerFin1WayAgr(ID_S,pubLTK,psk,offer,mode,kc,ks,ems) *)
 event PreServerFin1WayAgr(identity,
@@ -377,16 +377,16 @@ event PreServerFinRecentAgr(identity,identity,
       ae_key,ae_key,bitstring,
       random,random).
 event PreServerFinishedWithID(identity,pubkey,pubkey,
-			preSharedKey,
+            preSharedKey,
       random,random,
-			params,params,
-			ae_key,ae_key,bitstring).
+            params,params,
+            ae_key,ae_key,bitstring).
 (* New: PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems) *)
 event PreServerFinishedWithBothPub(pubkey,preSharedKey,
       pubkey,
       random,random,
-			params,params,
-			ae_key,ae_key,bitstring).
+            params,params,
+            ae_key,ae_key,bitstring).
 (* PreServerComp represents a composition event with parameters from both RA and TLS *)
 (* PreServerComp(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,cr,sr,pubEK,dev_state) *)
 event PreServerComp(identity,
@@ -401,8 +401,8 @@ event ServerRA2(pubkey,pubkey,bitstring).
 event ServerRAWithoutAK(pubkey,bitstring,bitstring).
 event ServerFinished(random,random,
                      preSharedKey, pubkey,
-		     params,params,
-		     ae_key,ae_key,bitstring,bitstring).
+             params,params,
+             ae_key,ae_key,bitstring,bitstring).
 
 event ServerID(identity,bitstring).  (* Server's ID and session key gxy *)
 event ClientID(identity,bitstring).  (* Client's view of the Server's ID and session key gxy *)
@@ -427,7 +427,6 @@ fun b2s(bitstring): sym_enc_key [data].
 
 free mesg:bitstring [private].
 
-(* See query.pvl for current queries
 (**********************************************************************)
 (* Sanity Checks (Reachability props): should all be false (confirms event is reachable) *)
 (**********************************************************************)
@@ -1196,17 +1195,6 @@ query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
       event(LeakedAK(pubAK)) ||
       event(LeakedEK(pubEK))
 .
-*)
-
-(* See queries.pvl *)
-event ClientStateEv(bitstring,bitstring).
-event ServerStateEv(bitstring,bitstring).
-
-event ClientStateEvKch(bitstring,ae_key).
-event ServerStateEvKch(bitstring,ae_key).
-
-event ClientStateEvKc(bitstring,ae_key).
-event ServerStateEvKc(bitstring,ae_key).
 
 (********************************************************)
 (* Client *)
@@ -1243,17 +1231,17 @@ let Client(ID_C:identity,ID_S:identity,pubLTK:pubkey,pubAK:pubkey) =
 
   let gxy = e2b(dh_exp(g,gy,x)) in  (* represents (EC)DHE in Key Derivation [Sec. 7.1, RFC8446] *)
   let (hs:bitstring,kch:ae_key,ksh:ae_key,kcm:mac_key,ksm:mac_key) = kdf_hs(es,gxy,log_SH) in
-  in(io,CRT(pubEK,quote,=ID_S));  (* receive Certificate message *)
+  in(io,CRT(pubEK,quote,selfsign));  (* receive Certificate message *)
 
   let (dataSign:bitstring, sig:bitstring) = quote in  (* check quote format *)
-	let (ar_rec:random,rdata:bitstring,dev_status1:bitstring) = dataSign in  (* check dataSign format *)
+    let (ar_rec:random,rdata:bitstring,dev_status1:bitstring) = dataSign in  (* check dataSign format *)
   if ar_rec = ar then  (* check attestation nonce *)
   if verify(pubAK,dataSign,sig) = true then  (* check signatures on Quote *)
   if dev_status1 = dev_statusRef then  (*check measurements against Ref. Values *)
-  if rdata = (log_SH,pubEK,ID_S) then  (* compare hashes *)
+  if rdata = hash(hash_algo,p2b(pubEK)) then  (* compare hashes *)
   (* event Appraised(log_SH); *)
   (* event AcceptedRdata(dev_status1); *)
-  let log_CRT = (log_SH,CRT(pubEK,quote,ID_S)) in  (* after this step, log_CRT contains sent ClientHello || received ServerHello || received Certificate *)
+  let log_CRT = (log_SH,CRT(pubEK,quote,selfsign)) in  (* after this step, log_CRT contains sent ClientHello || received ServerHello || received Certificate *)
 
   in(io,CV(s));  (* receive CertificateVerify message *)
   if verify(pubEK,hash(shash_algo,log_CRT),s) = true then  (* log_CRT contains msgs up to Certificate *)
@@ -1288,9 +1276,6 @@ let Client(ID_C:identity,ID_S:identity,pubLTK:pubkey,pubAK:pubkey) =
     event ClientRAWithoutAK(pubEK,dev_status1,quote);    
     event ClientRANew(NULL_ID,NULL_pubkey,pubAK,pubEK,dev_status1,quote);
     event ClientID(ID_S,gxy);
-    event ClientStateEvKc(quote,kc);    
-    event ClientStateEvKch(quote,kch);
-    event ClientStateEv(quote,gxy);
     (* insert clientSession(cr,sr,psk,offer,mode,kc,ks,ems,rms);  kc and ks are passed to appData via this table *)
     out(io,FIN(m2))  (* send ClientFinished message *)
 
@@ -1339,12 +1324,12 @@ let Server(ID_S:identity, privLTK: privkey, privAK: privkey, privEK: privkey,ID_
   event ServerID(ID_S,gxy);
 
   (* Evidence generation *)
-  let rdata = (log_SH,pubEK,ID_S) in (* rdata = hash(pubEK) *)
+  let rdata = hash(StrongHash,p2b(pubEK)) in (* rdata = hash(pubEK) *)
   (* model of dev_status (measurements): input from adversary *)
   (* Lets the adversary instantiate any desired VM 
       but only the one with correct measurements will be accepted at Verifier *)
   (* Alternative model: generate using new, give to adversary and use tables to store *)
-	in(io, dev_status1: bitstring);
+    in(io, dev_status1: bitstring);
   let dataSign = (ar,rdata,dev_status1) in
   let quote = (dataSign, sign(privAK,dataSign)) in
   let selfsign = sign(privEK,(pubEK,quote)) in
@@ -1356,8 +1341,8 @@ let Server(ID_S:identity, privLTK: privkey, privAK: privkey, privEK: privkey,ID_
   event ServerRA(ID_S,pubLTK,pubAK,pubEK,dev_status1,quote);  
   event ServerRA2(pubAK,pubEK,dev_status1);
   event ServerRAWithoutAK(pubEK,dev_status1,quote);
-  out(io,CRT(pubEK,quote,ID_S));  (* Send Certificate message *)
-  let log_CRT = (log_SH,CRT(pubEK,quote,ID_S)) in  (* received ClientHello || sent ServerHello || sent Certificate *)
+  out(io,CRT(pubEK,quote,selfsign));  (* Send Certificate message *)
+  let log_CRT = (log_SH,CRT(pubEK,quote,selfsign)) in  (* received ClientHello || sent ServerHello || sent Certificate *)
 
   (* CertificateVerify message *)
   let sg     = sign(privEK ,hash(hash_algo,log_CRT)) in  (* A signature over the value Transcript-Hash(Handshake Context, Certificate) [Sec. 4.4, RFC8446] using LTK; Handshake Context via first row of table in Sec. 4.4 of RFC8446. log_CRT contains Handshake Context, Certificate. *)
@@ -1384,11 +1369,8 @@ let Server(ID_S:identity, privLTK: privkey, privAK: privkey, privEK: privkey,ID_
   in(io,FIN(m2));  (* Receive client Finished message *)
   if m2 = hmac(StrongHash,kcm,log_SFIN) then  (* kcm represents kcm; check mac of finished from client *)
     let log_CFIN = (log_SFIN,FIN(m2)) in  (* received ClientHello || sent ServerHello || sent Certificate || sent CertificateVerify || sent ServerFinished || received ClientFinished *)
-	let rms =  kdf_psk(ms,log_CFIN) in
-  event ServerFinished(cr,sr,psk,pubLTK,offer,mode,kc,ks,ems,rms);
-  event ServerStateEvKc(quote,kc);
-  event ServerStateEvKch(quote,kch);
-  event ServerStateEv(quote,gxy)
+    let rms =  kdf_psk(ms,log_CFIN) in
+  event ServerFinished(cr,sr,psk,pubLTK,offer,mode,kc,ks,ems,rms)
   (* insert serverSession(cr,sr,psk,offer,mode,kc,ks,ems,rms);  kc and ks are passed to appData via this table *)
 
 ).
