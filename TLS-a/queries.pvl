@@ -1,0 +1,192 @@
+(**********************************************************************)
+(* Sanity Checks (Reachability props): should all be false (confirms event is reachable) *)
+(**********************************************************************)
+(* Goal: Events are reachable in the absence of an attacker.
+  An honest execution path for these events exists without any weakness (e.g.,leakage). 
+  Protocol can run without any attacker interference (exclude all weaknesses).
+Formalization: ClientFinishedWithID && PreServerFinishedWithBothPub ==> All weaknesses *)
+(* should be false (confirms event is reachable) *)
+query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
+      cr:random, sr:random, cr':random, sr':random,
+      ID:identity,pubLTK:pubkey,pubAK:pubkey,
+      psk:preSharedKey, e:element,
+      offer:params, mode:params, ID_S:identity,
+      kc:ae_key,ks:ae_key,ems:bitstring,rms:bitstring;
+  event(ClientFinishedWithID(ID,pubLTK,pubAK,psk,cr,sr,offer,mode,kc,ks,ems,rms)) &&
+  event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems)) ==>
+  event(ServerChoosesKEX(cr,sr,DHE_13(WeakDH,e))) ||
+  event(ServerChoosesHash(cr',sr',WeakHash)) ||
+  event(SentBadElement) ||
+  event(LeakedAK(pubAK)) ||
+  event(LeakedEK(pubEK)) ||
+  event(LeakedLTK(pubLTK))
+.
+
+(* Reachability - should be false *)
+query ev:bitstring,gxy:bitstring;
+      event(ClientStateEv(ev,gxy)) &&
+      event(ServerStateEv(ev,gxy))
+.
+
+(* Reachability - should be false *)
+query ev:bitstring,kch:ae_key;
+      event(ClientStateEvKch(ev,kch)) &&
+      event(ServerStateEvKch(ev,kch))
+.
+
+(* Reachability - should be false *)
+query ev:bitstring,kc:ae_key;
+      event(ClientStateEvKc(ev,kc)) &&
+      event(ServerStateEvKc(ev,kc))
+.
+
+query pubEK:pubkey,dev_state:bitstring,quote:bitstring,
+      cr:random, sr:random, cr':random, sr':random,
+      ID:identity,pubLTK:pubkey,pubAK:pubkey,
+      psk:preSharedKey, e:element,
+      offer:params, mode:params, ID_S:identity,
+      kc:ae_key,ks:ae_key,ems:bitstring,rms:bitstring;
+
+      (* Reachability - should be false *)
+      event(ClientComp(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,rms,cr,sr,pubEK,dev_state)) &&
+      event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems))
+;
+      (* Reachability - should be false *)
+      event(ClientRA2(pubAK,pubEK,dev_state)) &&
+      event(ServerRA2(pubAK,pubEK,dev_state))
+;
+
+(**********************************************************************)
+(* Agreement of composition (RA + TLS) parameters *)
+(**********************************************************************)
+(* Property G-C2: Composition Property for Relay attack
+Goal: If the client finished the session with RA and TLS session parameters, 
+            it must have started with the server having exactly the same RA and TLS session parameters 
+            as long as privAK is not leaked ...
+Events: ClientComp is placed when Client is ready to establish connection (just before sending ClientFinished); 
+        PreServerComp is placed just before sending ServerFinished
+Parameters of agreement: Combines the parameters of agreement from RA property (G-RA) and TLS property (G-TLS)
+Method: added all assumptions of RA property (G-RA) and TLS property (G-TLS) 
+Result: true 
+Interpretation of result: Session-bound attestation using a trusted AK provides strong, cryptographic binding of RA and TLS protocols. 
+*)
+
+      (* Result: true - The property continues to hold when pubAK is universally quantified *)
+      inj-event(ClientComp(ID_S,pubLTK,psk,offer,mode,kc,ks,ems,rms,cr,sr,pubEK,dev_state)) ==> 
+      inj-event(PreServerFinishedWithBothPub(pubAK,psk,pubEK,cr,sr,offer,mode,kc,ks,ems))
+      || event(ServerChoosesKEX(cr,sr,DHE_13(WeakDH,e))) 
+      || event(LeakedAK(pubAK))
+.
+
+(**********************************************************************)
+(* RA goals: Agreement of attestation parameters (attestation credentials = Evidence here) *)
+(**********************************************************************)
+(* Property G-RA1 and G-RA2: Integrity and Freshness of Evidence
+Goal: Integrity of Evidence holds as long as the *specific* AK signing the Evidence (vs. any 
+  AK in the world) is not compromised. 
+Formalization: For all evidences that the client accepts in an attested TLS connection, 
+  an honest server has previously generated those evidences unless that specific server's AK has been compromised.
+Events: ClientRA2 is placed when Client is ready to establish connection (just before ClientFinished); 
+        ServerRA2 is placed just before sending the evidence 
+Parameters: Since RA-TLS protocol does not use ID,pubLTK, server and client cannot agree on those. 
+  So not using these parameters in ClientRA2. 
+Result: should be true
+Interpretation of result: The assumption is sufficient to achieve agreement. 
+Leakage of EK is not required because integrity of Claims only (not the TEE) 
+Note: integrity of signData (vs. TEE itself) where ev = sign(privAK, signData) 
+*)
+query pubEK:pubkey,dev_state:bitstring,pubAK:pubkey;
+      event(ClientRA2(pubAK,pubEK,dev_state)) ==>
+      event(ServerRA2(pubAK,pubEK,dev_state)) ||
+      event(LeakedAK(pubAK)) 
+.
+
+(* 
+Goal: Injective agreement for all pubEK (Added pubEK on RHS too)
+Events: AcceptedWithPubEK is placed just after CertificateVerify (NOT after ServerFinished)
+Result: true *)
+query ev:bitstring, cr:random, sr:random,cr':random, sr':random, e:element,ID:identity,pubLTK:pubkey,pubAK:pubkey,pubEK:pubkey;
+      inj-event(AcceptedWithPubEK(ev,pubEK)) ==>
+      inj-event(SentWithPubEK(ev,pubEK)) ||
+      event(LeakedAK(pubAK))
+.
+
+(**********************************************************************)
+(* Key secrecy *)
+(**********************************************************************)
+(* Goal: The only way an attacker can know kc used by the client is that some compromise has happened. 
+Formalization: 
+  Need for "&& ClientFinishedWithID": Allows universal quantification of pubAK and ensures the attacker
+  may know the specific key that the client has accepted and is going to use in communication. 
+Result: true
+*)
+query cr:random, sr:random, cr':random, sr':random,
+      ID:identity,pubLTK:pubkey,pubAK:pubkey,anyAK:pubkey,pubEK:pubkey,
+      psk:preSharedKey, p:pubkey, e:element,
+      offer:params, mode:params,
+      kc:ae_key,ks:ae_key,ems:bitstring,rms:bitstring;
+
+(* Result: true with all RA and TLS arguments WITHOUT resorting to anyAK *)
+      attacker(kc) &&
+      event(ClientFinishedWithID(ID,pubLTK,pubAK,psk,cr,sr,offer,mode,kc,ks,ems,rms)) ==>
+      event(ServerChoosesKEX(cr,sr,DHE_13(WeakDH,e))) ||
+      event(LeakedAK(pubAK))
+.
+
+(**********************************************************************)
+(* Binding *)
+(**********************************************************************)
+(* Goal G1: Binding Evidence to TLS session: Evidence should not be usable in
+  other TLS sessions, even if they are between the same endpoints.
+  (Not binding to endpoints because multiple sessions of endpoints are possible)
+3 levels of binding to TLS session: 
+  L1. gxy (gx,gy)
+  L2. kch (up to ServerHello)
+  L3. kc (up to ServerFinished): may include ID_S in Certificate message
+  L1 <= L2 <= L3
+Formalization: Same evidence is not accepted by two different TLS sessions.
+  TLS session identified by gxy. Trace should not contain:
+  Client(ev1,gxy1); Server(ev1,gxy2);
+  (* Informal: If they see the same evidence, they should be in the same session *)
+Parameters: Quote instead of dev_state
+  ds = ev, gxy
+  server identity not a part of the query because that is covered by G-C2
+Events: 
+  ServerStateEv after verifying CFin.
+  Rationale: Both endpoints have accepted the connection with the same evidence. 
+Result: true 
+*)
+
+query ev:bitstring,gxy1:bitstring,gxy2:bitstring,
+ pubEK:pubkey,dev_state:bitstring,quote:bitstring,
+      cr:random, sr:random, cr':random, sr':random,
+      ID:identity,pubLTK:pubkey,pubAK:pubkey,
+      psk:preSharedKey, e:element,
+      offer:params, mode:params, ID_S:identity,
+      kch1,kch2,ksh1,ksh2,kc1,kc2:ae_key,
+      ems:bitstring,rms:bitstring;
+
+      event(ClientStateEv(ev,gxy1)) &&
+      event(ServerStateEv(ev,gxy2)) ==>
+      (gxy1 = gxy2)
+;
+
+(*
+Goal G2: Binding to client_write_key (kch) derived from handshake traffic secret (htsc) 
+Rationale: It has log_SH in addition to gxy
+Result: true 
+*)
+      event(ClientStateEvKch(ev,kch1)) &&
+      event(ServerStateEvKch(ev,kch2)) ==>
+      (kch1 = kch2)
+;
+
+(* 
+Goal G3: w.r.t. client_write_key (kc) for application data derived from client_application_traffic_secret_0 (atsc) 
+Rationale: It has transcript hash up to log_SF (vs. log_SH in above property).
+Result: true
+*)
+      event(ClientStateEvKc(ev,kc1)) &&
+      event(ServerStateEvKc(ev,kc2)) ==>
+      (kc1 = kc2)
+.

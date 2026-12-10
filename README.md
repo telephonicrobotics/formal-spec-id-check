@@ -1,292 +1,145 @@
 <div align="center">
 
-# Identity Crisis in Confidential Computing: Formal analysis of attested TLS protocols
+# Hallo und Tschüss, Identitätskrise: Formal analysis of attested TLS
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-# [Paper](https://doi.org/10.1145/3779208.3785387) </br>
+### Main results
 
-</div>
+| Property                   	        |  Outcome |
+| :--                		            | :--   |
+| G-RA1: Integrity of Evidence          | ✅    | 
+| G-RA2: Freshness of Evidence          | ✅    |
+| G-RA3: Secrecy of Attestation Keys    | ✅    |
+| G-C1: Compound Authentication         | ✅    |
+| G-C2: Agreement of All Parameters     | ✅    |
+| G1 : Correlation of Evidence to `gxy` | ✅    |
+| G2 : Correlation of Evidence to `kch` | ✅    |
+| G3 : Correlation of Evidence to `kc`  | ✅    |
 
-This repo contains the artifacts for formal specification and analysis of the following two candidates for standardization for attested TLS protocols:
-- [Interoperable RA-TLS protocol](https://github.com/ccc-attestation/interoperable-ra-tls) (pre-handshake attestation)
-- TLS-attest protocol (intra-handshake attestation): [spec](https://datatracker.ietf.org/doc/draft-fossati-tls-attestation/09/) and [CCC project implementation](https://github.com/ccc-attestation/attested-tls-poc)
+<div align="left">
 
-> [!NOTE]
-> We provide a formal proof of insecurity of both protocols using state-of-the-art tool [ProVerif](https://ieeexplore.ieee.org/document/9833653) and propose some potential solutions for discovered security vulnerabilities.
+### Verification results
 
+See full diff for specific changes to original model to achieve these results.
 
-## Main results
+```ocaml
+--------------------------------------------------------------
+Verification summary:
 
-- Intel's RA-TLS/Interoperable RA-TLS is vulnerable to replay attacks.
-- Intel's RA-TLS/Interoperable RA-TLS and draft-fossati-tls-attestation are both vulnerable to diversion attacks.
+(**************************************************************************)
+(* Reachability props): should all be false (confirms event is reachable) *)
+(**************************************************************************)
 
-| Property                   	       | IRA-TLS| TLS-a |
-| :--                		             | :--    | :--   |
-| G-RA1: Integrity of Evidence       | ✅     | ✅    | 
-| G-RA2: Freshness of Evidence       | ❌     | ✅    |
-| G-RA3: Secrecy of Attestation Keys | ✅     | ✅    |
-| G-TLS1: Server Identity            | ❌     | ❌    |
-| G-TLS2: Server Authentication      | ❌     | ❌    |
-| G-C1: Compound Authentication      | ❌     | ❌    |
-| G-C2: Agreement of All Parameters  | ❌     | ❌    |
+Query 
+     event(ClientFinishedWithID(ID,pubLTK_6,pubAK_5,psk_2,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2)) 
+  && event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)) 
+  ==> event(ServerChoosesKEX(cr_2,sr_2,DHE_13(WeakDH,e))) 
+   || event(ServerChoosesHash(cr',sr',WeakHash)) 
+   || event(SentBadElement) 
+   || event(LeakedAK(pubAK_5)) 
+   || event(LeakedEK(pubEK_6)) 
+   || event(LeakedLTK(pubLTK_6)) is false.
 
-<!---
-#❓
---->
+Query 
+  not (event(ClientStateEv(ev,gxy_2)) && 
+       event(ServerStateEv(ev,gxy_2))) 
+  is false.
 
-## Artifacts author
-Muhammad Usama Sardar (contact: muhammad_usama.sardar at tu-dresden.de)
+Query 
+  not (event(ClientStateEvKch(ev,kch_4)) && 
+       event(ServerStateEvKch(ev,kch_4))) 
+  is false.
 
-## Pre-print
-Preprint is available [here](https://www.researchgate.net/publication/398839141_Identity_Crisis_in_Confidential_Computing_Formal_Analysis_of_Attested_TLS).
+Query 
+  not (event(ClientStateEvKc(ev,kc_4)) && 
+       event(ServerStateEvKc(ev,kc_4))) 
+  is false.
 
-## Scientific Publication
-The work is published at AsiaCCS'26 and may be cited as follows: 
+Query 
+  not (event(ClientComp(ID_S_4,pubLTK_6,psk_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2,cr_2,sr_2,pubEK_6,dev_state)) && 
+       event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)))
+  is false.
 
-> Muhammad Usama Sardar, Mariam Moustafa, and Tuomas Aura. 2026.
-Identity Crisis in Confidential Computing: Formal Analysis of Attested
-TLS. In ACM Asia Conference on Computer and Communications Security
-(ASIA CCS ’26), June 1–5, 2026, Bangalore, India. ACM, New York, NY, USA,
-14 pages. https://doi.org/10.1145/3779208.3785387
+(**********************************************************************)
+(* Agreement of composition (RA + TLS) parameters - should be true *)
+(**********************************************************************)
+Query 
+      inj-event(ClientComp(ID_S_4,pubLTK_6,psk_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2,cr_2,sr_2,pubEK_6,dev_state)) 
+  ==> inj-event(PreServerFinishedWithBothPub(pubAK_5,psk_2,pubEK_6,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4)) 
+  || event(ServerChoosesKEX(cr_2,sr_2,DHE_13(WeakDH,e))) 
+  || event(LeakedAK(pubAK_5)) 
+  is true.
 
-BibTeX:
-```
-@inproceedings{Sardar2026IdCrisis,
-address = {New York, NY, USA},
-author = {Sardar, Muhammad Usama and Moustafa, Mariam and Aura, Tuomas},
-booktitle = {Proceedings of the 21st ACM ASIA Conference on Computer and Communications Security (ACM ASIACCS 2026)},
-publisher = {ACM},
-title = {{Identity Crisis in Confidential Computing: Formal Analysis of Attested TLS}},
-doi={10.1145/3779208.3785387},
-year = {2026}
-}
-```
+(*************************************************************************)
+(* G-RA1, G-RA2 Integrity and Freshness of Evidence Key - should be true *)
+(*************************************************************************)
 
-For Internet-Drafts:
-```
-  ID-Crisis:
-    title: "Identity Crisis in Confidential Computing: Formal Analysis of Attested TLS"
-    date: November 2025,
-    target: https://www.researchgate.net/publication/398839141_Identity_Crisis_in_Confidential_Computing_Formal_Analysis_of_Attested_TLS
-    author:
-      - ins: M. U. Sardar
-      - ins: M. Moustafa
-      - ins: T. Aura
-```
+Query event(ClientRA2(pubAK_5,pubEK_6,dev_state)) 
+  ==> event(ServerRA2(pubAK_5,pubEK_6,dev_state)) 
+  || event(LeakedAK(pubAK_5)) 
+  is true.
 
-or simply
-```
-  ID-Crisis: DOI.10.1145/3779208.3785387
-```
+Query inj-event(AcceptedWithPubEK(ev,pubEK_6)) 
+  ==> inj-event(SentWithPubEK(ev,pubEK_6)) 
+  || event(LeakedAK(pubAK_5)) 
+  is true.
 
-and then use as ``{{ID-Crisis}}``
+(**********************************************************************)
+(* G-RA3 Key secrecy - should be true *)
+(**********************************************************************)
 
-## Acknowledgments
-Ionut Mihalcea contributed significantly to the discussions for the formalization. We also gratefully acknowledge the following for insightful discussions on this work:
-- Jean-Marie Jacquet
-- Thomas Fossati
-- Eric Rescorla
-- Hannes Tschofenig
-- Yaron Sheffer
-- Laurence Lundblade
-- Giridhar Mandyam
-- Christopher Patton
-- Jonathan Hoyland
-- Richard Barnes
-- Nathanael Ritz
+Query event(ClientFinishedWithID(ID,pubLTK_6,pubAK_5,psk_2,cr_2,sr_2,offer_2,mode_2,kc_4,ks_4,ems_4,rms_2)) 
+      && attacker(kc_4) 
+      ==> event(ServerChoosesKEX(cr_2,sr_2,DHE_13(WeakDH,e))) 
+       || event(LeakedAK(pubAK_5)) is true.
+       
+(**********************************************************************)
+(* Binding - should be true *)
+(**********************************************************************)
 
-Several others at the IETF, IRTF and CCC have contributed by providing feedback.
+Query event(ClientStateEv(ev,gxy1)) && 
+      event(ServerStateEv(ev,gxy2)) 
+      ==> gxy1 = gxy2 is true.
 
-## Tool 
-We use state-of-the-art symbolic security analysis tool [ProVerif](https://ieeexplore.ieee.org/document/9833653) for the specification of the protocols. 
-### Installing ProVerif
-Install the latest version (2.05 at the moment) of ProVerif: see https://bblanche.gitlabpages.inria.fr/proverif/ for details.
-See Section 1.4 of [manual](https://bblanche.gitlabpages.inria.fr/proverif/manual.pdf) for installation options:
-- via OPAM: Section 1.4.1
-- from sources: Section 1.4.2
-- from binaries: Section 1.4.3 
+Query event(ClientStateEvKch(ev,kch1)) && 
+      event(ServerStateEvKch(ev,kch2)) 
+      ==> kch1 = kch2 is true.
 
-## Artifacts organization
-<details>
-<summary>Click to expand folder details</summary>
+Query event(ClientStateEvKc(ev,kc1)) && 
+      event(ServerStateEvKc(ev,kc2)) 
+      ==> kc1 = kc2 is true.
 
-- Folder `IRA-TLS` contains code for original Interoperable RA-TLS protocol.
-- Folder `IRA-TLS/fix` contains code for our proposed fix for Interoperable RA-TLS protocol.
-- Folder `TLS-a` contains code for original TLS-attest standard candidate.
-- Folder `TLS-a/fix` contains code for our proposed fix for TLS-attest standard candidate.
-</details>
-
-The name of files within each folder are the same. So the following [commands](https://github.com/CCC-Attestation/formal-spec-id-crisis?tab=readme-ov-file#running-automatic-proofs) can be used to run any of those.
-
-```text
-formal-spec-id-crisis/
-│
-├── README.md                        # README file
-│
-├── IRA-TLS/                         # Original Interoperable RA-TLS protocol
-│     ├── tls-lib-simple.pvl         # ProVerif library file
-│     ├── tls13-multiagent.pv        # ProVerif main file
-│     │
-│     ├── fix/                       # Fixed version of Interoperable RA-TLS protocol
-│          ├── tls-lib-simple.pvl    # ProVerif library file
-│          ├── tls13-multiagent.pv   # ProVerif main file
-│
-└── TLS-a/                           # Original TLS-attest protocol (draft-fossati-tls-attestation)
-      ├── tls-lib-simple.pvl         # ProVerif library file
-      ├── tls13-multiagent.pv        # ProVerif main file
-      │
-      ├── fix/                       # Fixed version of TLS-attest protocol (draft-fossati-tls-attestation)
-           ├── tls-lib-simple.pvl    # ProVerif library file
-           ├── tls13-multiagent.pv   # ProVerif main file
+--------------------------------------------------------------
 ```
 
+### To run
 
-## Running automatic proofs 
+`proverif -lib tls-lib-simple.pvl -lib queries.pvl tls13-multiagent.pv`
 
-(Approximate execution time for `TLS-a/fix` using ProVerif version 2.05 on Ubuntu 20.04 LTS on an Intel Core i7-11800H processor with 64 GB of RAM: ca. 21 minutes)
+### Acknowledgements
 
-### Basic Execution
-Run as follows: 
+This work is a unique adaptation and extension incorporating input from the following prior art:
 
-```bash 
-proverif -lib tls-lib-simple.pvl tls13-multiagent.pv
-```
+* [Identity Crisis in Confidential Computing: Formal analysis of attested TLS protocols](https://github.com/CCC-Attestation/formal-spec-id-crisis/tree/main)
+* [Intra-handshake.fail (CVE-2026-33697): High-severity CVE in Attested TLS](https://www.researchgate.net/publication/408219182_Intra-handshakefail_CVE-2026-33697_High-severity_CVE_in_Attested_TLS)
+* [Verified Models and Reference Implementations for the TLS 1.3 Standard Candidate](https://ieeexplore.ieee.org/document/7958594)
 
-### Generation of traces for failing properties
-In order to additionally generate a trace for each property which results in "false", create a subfolder (e.g., `traces` in the following command) for results before executing.
+Thank you to all involved authors and researchers!
 
-```bash 
-mkdir traces
-```
+### Copyright and License
 
-Then to execute: run as follows:
-```bash 
-proverif -lib tls-lib-simple.pvl -graph traces tls13-multiagent.pv
-```
+Copyright 2026 Sardar et al.
+Copyright 2026 Nathanael Ritz.
 
-OR 
-```bash 
-proverif -lib tls-lib-simple.pvl -html traces tls13-multiagent.pv
-```
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-Subfolder `traces` will contain the traces in .dot as well as .PDF.
+    http://www.apache.org/licenses/LICENSE-2.0
 
-### Saving log
-To additionally save in log file together with display:
-```bash
-proverif -lib tls-lib-simple.pvl -html traces tls13-multiagent.pv 2>&1 | tee log.txt
-```
-
-### Horn clauses
-To additionally see the Horn clauses generated in ProVerif: 
-
-a. use command-line option `-test` as follows: 
-```bash
-proverif -lib tls-lib-simple.pvl tls13-multiagent.pv -test
-```
-
-OR 
-
-b. add one of the following two settings inside the input (*.pv) file:
-
-- `set verboseClauses = short.` to display the Horn clauses
-
-- `set verboseClauses = explained.` to additionally display a sentence after each clause it generates to explain where this clause comes from.
-
-### Interactive mode
-To run in interactive mode:
-```bash
-proverif_interact -lib tls-lib-simple.pvl tls13-multiagent.pv
-```
-
-## Upcoming and Recent Talks and Research Visits
-
-If you are around on any of the following venues of upcoming talks (in reverse chronological order) on topics related to the project, you are very welcome to join/meet. 
-
-| Event/Host | Venue | Date(s) | Funding | Material |
-| --- | --- | --- | --- | --- |
-| [AsiaCCS 2026](https://asiaccs2026.cse.iitkgp.ac.in/) | Bangalore, India | 1-5 June, 2026 |  | slides, video |
-| [CyberFunk Fellowship](https://cypherpunk.camp/#fellowship) CF Cohort Meeting #3 (co-present with Peg Jones) | Virtual | 8 Jan, 2025 | - | slides |
-| Data Security Work Stream (DSWS) at [The Global Alliance for Genomics and Health (GA4GH)](https://www.ga4gh.org/) | Virtual | 22 Dec, 2025 | - | [slides](https://drive.google.com/file/d/1w1UtdmtpYwIR3h_8Py5ZTnuIUU92tNj8/view); [video](https://us02web.zoom.us/rec/share/aGzeZsiCji1bG-vv3HELNWt-XD8ZJAR3eYMteYDp-319hJspUxOGisse2Lbd7CN5.8axfRbByp-O5rl29?startTime=1766433391000) |
-| CCC Attestation SIG | Virtual | 16 Dec, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Binding_Properties_20251216.pdf); [video](https://youtu.be/w_MrjMeHyP8?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=593) |
-| [Confidential Computing MC](https://lpc.events/event/19/sessions/224/), <br> [System Boot and Security MC](https://lpc.events/event/19/sessions/233/) <br> and [BoF session](https://lpc.events/event/19/sessions/242/#20251212) @ <br>  [Linux Plumbers Conference 2025](https://lpc.events/event/19/) | Tokyo, Japan | 11-13 Dec, 2025 | [Linux Foundation](https://www.linuxfoundation.org/) | CC MC [abstract](https://lpc.events/event/19/contributions/2186/), [slides](https://lpc.events/event/19/contributions/2186/attachments/1732/3791/20251212_LPC_CC_MC.pdf) and [video](http://www.youtube.com/watch?v=MF9AwkMJOlw); <br> Security MC [abstract](https://lpc.events/event/19/contributions/2255/), [slides](https://lpc.events/event/19/contributions/2255/attachments/1924/4114/20251213_LPC_Sec_MC.pdf) and [video](http://www.youtube.com/watch?v=66Bi8MTOQiU); <br> [BoF abstract](https://lpc.events/event/19/contributions/2299/) and [video](http://www.youtube.com/watch?v=WxFDoSVkQ-A) |
-| Lightening talk at [Systems Meetup](https://ukvly.org/) | Dresden, Germany | 4 Dec, 2025 | - | slides |
-| CCC Attestation SIG | Virtual | 2 Dec, 2025 | - | slides; [video](https://youtu.be/16aGZ-oZidg?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=2405) |
-| Invited talk at [Attestation Workshop](https://globalplatform.org/scaling-remote-attestation-key-takeaways-from-the-globalplatform-attestation-workshop/) @ [GlobalPlatform Fall Meeting](https://globalplatform.org/events/) | Malaga, Spain (Virtual) | 20 Nov, 2025 | - | slides; [video](https://globalplatform.org/scaling-remote-attestation-key-takeaways-from-the-globalplatform-attestation-workshop/) |
-| [IETF 124](https://www.ietf.org/meeting/124/) | Montreal, Canada | 3-7 Nov, 2025 | Peg Jones, [GENXT](https://www.genxt.network/), [CCC](https://confidentialcomputing.io/) and [Teleport](https://medium.com/@helltech) | HotRFC [slides](https://datatracker.ietf.org/meeting/124/materials/slides-124-hotrfc-sessa-01-gaps-in-confidential-computing-00) and [video](https://youtu.be/FAxyRU3uMc0?t=361); <br> UFMRG [slides](https://datatracker.ietf.org/meeting/124/materials/slides-124-ufmrg-formal-analysis-of-attested-tls-protocols-00) and [video](https://youtu.be/i0lVleC87G0?t=233); <br> SEAT [slides](https://datatracker.ietf.org/meeting/124/materials/slides-124-seat-insights-from-formal-analysis-01) and [video](https://youtu.be/ic0K-S8Txvg?t=2042); <br> RATS [slides](https://datatracker.ietf.org/meeting/124/materials/slides-124-rats-sessb-guideline-for-security-consideration-of-rats-00), [video1](https://youtu.be/TDtDVy9q704?t=5874) and [video2](https://youtu.be/N4xkqwPrTJw?t=4095); <br> Side meetings [plan](https://mailarchive.ietf.org/arch/msg/124attendees/Z7fg3_OAW4lJtgrU68oZLFdCLxw/), slides and videos <br>  |
-| [IETF 124 Hackathon](https://www.ietf.org/meeting/hackathons/124-hackathon/) | Montreal, Canada | 1-2 Nov, 2025 | Peg Jones, [GENXT](https://www.genxt.network/), [CCC](https://confidentialcomputing.io/) and [Teleport](https://medium.com/@helltech) | [Hackathon project](https://wiki.ietf.org/en/meeting/124/hackathon#identity-crisis-in-attested-tls-protocols-for-confidential-computing), [slides](https://datatracker.ietf.org/meeting/124/materials/slides-124-hackathon-sessd-identity-crisis-in-confidential-computing-00), [demo](https://wiki.ietf.org/en/meeting/124/hackathon/hackdemo) and [video](https://youtu.be/ZBU1oOs7Ztk?t=5929) |
-| [OCP Security](https://www.opencompute.org/wiki/Security) | Virtual | 28 October, 2025 | - | slides; [video](https://opencompute-org.zoom.us/rec/share/x8mX3woKanHSzcrquhBEJYo17EWp0HViDjnmVRp3ntPed5Q24UoHiSTGPDrHuUXS.NNtc4uloIsIkIEZC) |
-| [GA4GH Plenary](https://www.ga4gh.org/news_item/ga4gh-13th-plenary/) | Uppsala, Sweden (Virtual) | 8 October, 2025 | - | slides; video |
-| CCC Attestation SIG | Virtual | 7 Oct, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Comprehensive_AttestedTLS_20251007.pdf); [video](https://youtu.be/tHdZMK8WMd0?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=934) |
-| [Workshop on Program Verification](https://europroofnet.github.io/wg3-Sept2025/) at [EuroProofNet Symposium](https://europroofnet.github.io/Symposium/) | Orsay, France (Virtual) | 17 September, 2025 | - | slides; video |
-| [RIOT Summit 2025](https://summit.riot-os.org/2025/) | Dresden | 3-5 September, 2025 | - | [slides](https://summit.riot-os.org/2025/wp-content/uploads/sites/20/2025/09/s03-04.pdf); [video](https://www.youtube.com/watch?v=76GJHX8br8o&list=PLDXXQJiSjPKF4Wg-I1RUc0WKK_KoArZP9&index=14&pp=iAQB) |
-| [FOSForums 2025](https://www.fosforums.org/home) | Brazil (Virtual) | 29 August, 2025 | - | slides; [video](https://youtu.be/RiL00ICGJPQ?t=748) |
-| Open TRE GIF | Virtual | 4 August, 2025 | - | slides; video |
-| [IETF 123](https://www.ietf.org/meeting/123/) | Madrid, Spain | 21-25 July, 2025 | [CCC](https://confidentialcomputing.io/), [GENXT](https://www.genxt.network/) and [Teleport](https://medium.com/@helltech) | expat BoF [slides](https://datatracker.ietf.org/meeting/123/materials/slides-123-expat-design-space-of-attested-tls-01.pdf) and [video](https://youtu.be/RS4LaqhupN4?t=1971); <br> TLS [slides](https://datatracker.ietf.org/meeting/123/materials/slides-123-tls-remote-attestation-with-exported-authenticators-00) and [video](https://youtu.be/1KsqfSxLWpo?t=2501); <br> UFMRG [slides](https://datatracker.ietf.org/meeting/123/materials/slides-123-ufmrg-attested-tls-00) and [video](https://youtu.be/0-1lJ99Nr5g?t=170); <br> RATS [slides](https://datatracker.ietf.org/meeting/123/materials/slides-123-rats-attested-tls-00) and [video](https://youtu.be/kUyqSvsX-QU?t=6992); <br> Hot RFC [abstract](https://datatracker.ietf.org/meeting/123/materials/agenda-123-hotrfc-sessa-04), [slides](https://datatracker.ietf.org/meeting/123/materials/slides-123-hotrfc-sessa-12-security-considerations-for-confidential-computing-00) and [video](https://youtu.be/m8hTDxRpd10?t=3092); <br> Side meetings [plan](https://mailarchive.ietf.org/arch/msg/tls/CmkHypE9py5x7zw3GjygOGrKQZo/), slides and videos <br> |
-| [IETF 123 Hackathon](https://www.ietf.org/meeting/hackathons/123-hackathon/) | Madrid, Spain | 19-20 July, 2025 | [CCC](https://confidentialcomputing.io/), [GENXT](https://www.genxt.network/) and [Teleport](https://medium.com/@helltech) | [Hackathon project](https://wiki.ietf.org/en/meeting/123/hackathon#identity-crisis-in-attested-tls-for-confidential-computing) |
-| Tutorial @ [ISCC 2025](https://ieee-iscc.computer.org/2025/#) | Bologna, Italy | 5 July, 2025 | [GENXT](https://www.genxt.network/) | [Abstract](https://ieee-iscc.computer.org/2025/tutorials/) |
-| Invited seminar at [Hochschule Bonn-Rhein-Sieg (H-BRS)](https://www.h-brs.de/en) | Virtual | 1 July, 2025 | - |  |
-| [IETF RATS Interim meeting](https://datatracker.ietf.org/meeting/interim-2025-rats-02/session/rats) | Virtual | 27 June, 2025 | - | [slides](https://datatracker.ietf.org/meeting/interim-2025-rats-02/materials/slides-interim-2025-rats-02-sessa-attested-tls-00.pdf), [video](https://youtu.be/EZudV1F9Q70?t=2186)  |
-| CCC TAC | Virtual | 26 June, 2025 | - | [slides](https://github.com/confidential-computing/governance/blob/main/TAC/Meetings/2025/2025-06-26/CCC_Tech_Talk_2025-06-26.pdf); [minutes](https://github.com/confidential-computing/governance/blob/main/TAC/Meetings/2025/2025-06-26/CCC_TAC-Minute-2025-06-26.md); [video](https://youtu.be/R20K_PwY8Xk?list=PLmfkUJc39uMjaB_I1dYW72I44kr9QzG_B&t=1670) |
-| ~~[Dresden Science Night 2025](https://www.wissenschaftsnacht-dresden.de/en/)~~ | ~~Dresden, Germany~~ | ~~20 June, 2025~~ | - | ~~[demo](https://www.wissenschaftsnacht-dresden.de/en/events/detailed-view/confidential-computing-14103)~~ Overlap with ICE |
-| [18th Interaction and Concurrency Experience (ICE)](https://www.discotec.org/2025/satellite/ice) | Lille, France | 20 June, 2025 | [GENXT](https://www.genxt.network/) | |
-| [Confidential Computing Summit 2025](https://www.confidentialcomputingsummit.com/e/ccs25) | San Francisco, USA (Virtual) | 17-18 June, 2025 | - | [abstract](https://www.confidentialcomputingsummit.com/e/ccs25/page/2025posters); [video](https://content-cdn.sessionboard.com/event-files/E3fQNfx2QAOa8IZga7sx_FinalSubmitted.mp4) |
-| CCC Attestation SIG | Virtual | 3 June, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_vTPM_Azure.pdf); [video](https://youtu.be/xH9xXkvrVb4?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=322) |
-| Invited talk at 2025 Future Trustworthiness Technology Summit (organized by Huawei) | Paris, France | 26-27 May, 2025 | [Huawei](https://www.huawei.com/eu/) | slides |
-| [Linaro Connect 2025](https://www.linaro.org/connect) | Lisbon, Portugal | 15 May, 2025 | [GENXT](https://www.genxt.network/) and [Pacific Analytics](https://www.pacificanalytics.com/) | [slides](https://www.researchgate.net/publication/392070803_Presentation_Attested_TLS_Design_Space_Tradeoffs_and_Standardization); [video](https://www.youtube.com/watch?v=K_07GH90dUw) |
-| [IETF RATS Interim meeting](https://datatracker.ietf.org/meeting/interim-2025-rats-01/session/rats) | Virtual | 2 May, 2025 | - | [slides](https://datatracker.ietf.org/meeting/interim-2025-rats-01/materials/slides-interim-2025-rats-01-sessa-identity-crisis-in-attested-tls-for-confidential-computing-01.pdf); [video](https://youtu.be/Vd_gL4YUGkI?t=2942) |
-| CCC Attestation SIG | Virtual | 22 April, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Overview_Open_Challenges_20250408_and_20250422.pdf); [video](https://youtu.be/p5X7a9_TqSI?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=521) |
-| Invited talk at Google | Virtual | 17 April, 2025 | - | slides; video |
-| Invited talk at [Flashbots](https://www.flashbots.net/) | Virtual | 9 Apr, 2025 | - | slides; video |
-| CCC Attestation SIG | Virtual | 8 Apr, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Overview_Open_Challenges_20250408_and_20250422.pdf); [video](https://youtu.be/JO_lUznWEgI?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=398) |
-| ~~[2025 Annual Meeting of the WG "Formal Methods in Security"](https://gtmfs2025.sciencesconf.org/)~~ | ~~Le Mont-Dore, France~~ | ~~17-21 Mar, 2025~~ | - | Could not attend due to overlap with IETF meeting |
-| [IETF 122](https://www.ietf.org/meeting/122/) | Bangkok, Thailand | 17-21 Mar, 2025 | Pavel Nikonorov ([GENXT](https://www.genxt.network/)) | [WIMSE slides](https://datatracker.ietf.org/meeting/122/materials/slides-122-wimse-identity-crisis-00) and [video](https://youtu.be/7FUaIYiGzQs?t=4533), <br> [TLS slides](https://datatracker.ietf.org/meeting/122/materials/slides-122-tls-identity-crisis-00) and [video](https://youtu.be/bQ-Bz60AppI?t=6353), <br> Hot RFC [slides](https://datatracker.ietf.org/meeting/122/materials/slides-122-hotrfc-sessa-09-identity-crisis-in-attested-tls-for-confidential-computing-00) and [video](https://youtu.be/YHZ2OTwtTj8?list=PLC86T-6ZTP5i9ogKVq-2kQdcj9DWhIAVz&t=1932), <br> [Side meetings plan](https://mailarchive.ietf.org/arch/msg/122attendees/KYY1qFF2wx_fKPGGufDvQgpxFRo/), [slides](https://www.researchgate.net/publication/390121641_Presentation_Attested_TLS_Fundamentals) and videos |
-| [IETF 122 Hackathon](https://wiki.ietf.org/en/meeting/122/hackathon#identity-crisis-in-attested-tls-for-confidential-computing) | Bangkok, Thailand | 15-16 Mar, 2025 | Pavel Nikonorov ([GENXT](https://www.genxt.network/)) | [Hackathon project](https://wiki.ietf.org/en/meeting/122/hackathon), [slides](https://datatracker.ietf.org/meeting/122/materials/slides-122-hackathon-sessd-identity-crisis-for-attested-tls-in-confidential-computing-00), [demo](https://wiki.ietf.org/meeting/122/hackathon/hackdemo) and [video](https://youtu.be/CP0Namfmajc?list=PLC86T-6ZTP5i9ogKVq-2kQdcj9DWhIAVz&t=5732) |
-| CCC Attestation SIG | Virtual | 11 Mar, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Identity_Crisis.pdf) [video](https://youtu.be/9CEEnOvhwKM?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=921) |
-| Data Security Work Stream (DSWS) at [The Global Alliance for Genomics and Health (GA4GH)](https://www.ga4gh.org/) | Virtual | 27 Feb, 2025 | - | |
-| CCC Attestation SIG | Virtual | 25 Feb, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Identity_Crisis_20250225.pdf); [video](https://zoom.us/rec/share/5ZOC8qaLh56mcXRInUFflOAtVLTjCJ1Sw96PyuU3Ji-OQn5cPVL1yAGgszS_4PvZ.S1pFbqWjkmlXiidQ) |
-| [Seminar](https://events.info.unamur.be/focus/) and research visit at [University of Namur](https://www.unamur.be/en) | Namur, Belgium | 3-7 Feb, 2025 | [University of Namur](https://www.unamur.be/en) | |
-| Organizer [Attestation](https://fosdem.org/2025/schedule/track/attestation/) devroom at [FOSDEM](https://fosdem.org/2025/) | Brussels, Belgium | 1-2 Feb, 2025 | Pavel Nikonorov ([GENXT](https://www.genxt.network/)) | [slides](https://www.researchgate.net/publication/388833498_Welcome_to_the_Attestation_Devroom), video |
-| [Attestation workshop](https://github.com/muhammad-usama-sardar/attestation-workshop-fosdem25) | Brussels, Belgium | 31 Jan, 2025 | Pavel Nikonorov ([GENXT](https://www.genxt.network/)) | |
-| CCC Attestation SIG | Virtual | 28 Jan, 2025 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Open_Questions_20250128.pdf); [video](https://youtu.be/Jy6YGGiy_5Q?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=541) |
-| Lightening talk at [Systems Meetup](https://ukvly.org/) | Dresden, Germany | 21 Jan, 2025 | - |  |
-| Invited talk at [ICARC 2025](http://www.icarc.sab.ac.lk/) | Virtual | 17 Jan, 2025 | - | [abstract](https://www.sab.ac.lk/computing/event/2025_icarc_workshop_Confidential_Computing_and_Secure_Communication) |
-| CCC Attestation SIG | Virtual | 19 Nov, 2024 | - | [video](https://youtu.be/5VqGJ6Ujj3k?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=1824) |
-| [IETF 121](https://www.ietf.org/meeting/121/) | Dublin, Ireland | 4-8 Nov, 2024 | [CCC](https://confidentialcomputing.io/) | Hot RFC [slides](https://datatracker.ietf.org/meeting/121/materials/slides-121-hotrfc-sessa-formal-analysis-of-attested-tls-for-confidential-computing-00) and [video](https://youtu.be/eO8TZoS5A6o?t=1442), <br> [Tutorial plan](https://mailarchive.ietf.org/arch/msg/121attendees/Llfr6OO6PCHWQKyZ3i3pixG7lBk/), <br> [Tutorial slides](https://www.researchgate.net/publication/385587687_Presentation_Interactive_Tutorial_Attested_TLS_and_Formalization), <br> UFMRG [slides](https://datatracker.ietf.org/meeting/121/materials/slides-121-ufmrg-specifications-of-attested-tls-00) and [video](https://youtu.be/FOiuDqhqLJY?t=912), <br> RATS [slides](https://datatracker.ietf.org/meeting/121/materials/slides-121-rats-security-considerations-of-attested-tls-00) and [video](https://youtu.be/sWQ6sZkIZE8?t=4187), <br> TLS [slides](https://datatracker.ietf.org/meeting/121/materials/slides-121-tls-tls-and-attestation-00) and [video](https://youtu.be/46ItvWI_k4Y?t=6086)  (presented by Hannes) |
-| [IETF 121 Hackathon](https://www.ietf.org/meeting/hackathons/121-hackathon/) | Dublin, Ireland | 2-3 Nov, 2024 | [CCC](https://confidentialcomputing.io/) | [Hackathon project](https://wiki.ietf.org/en/meeting/121/hackathon#formal-analysis-of-attested-tls-for-confidential-computing), [slides](https://datatracker.ietf.org/meeting/121/materials/slides-121-hackathon-sessd-formal-analysis-of-attested-tls-for-confidential-computing-00), [demo](https://wiki.ietf.org/en/meeting/121/hackathon/hackdemo) and [video](https://youtu.be/Tv2Zg7HAQ6o?t=3525) |
-| [HASP 2024](https://www.haspworkshop.org/2024/) co-located with [MICRO 2024](https://microarch.org/micro57/) | Austin, USA (Virtual) | 2 Nov, 2024 | Sponsors are invited | [slides](https://www.haspworkshop.org/2024/assets/Session%204-2.pdf) |
-| CCC Attestation SIG | Virtual | 22 October, 2024 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_RA_TLS_Variants.pdf) [video](https://youtu.be/e9LGum03Y00?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=345) |
-| CCC Attestation SIG | Virtual | 8 October, 2024 | - | [video](https://youtu.be/8m2JVocPPKY?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=2840) |
-| Invited talk at [Intel](https://www.intel.com/content/www/us/en/homepage.html) | Virtual | 8 October, 2024 | - | [slides](https://www.researchgate.net/publication/384800091_Vulnerabilities_in_Intel's_RA-TLS_Protocol_and_Proposed_Mitigations) |
-| [IETF](https://www.ietf.org/) [RATS Virtual Interim ](https://datatracker.ietf.org/doc/agenda-interim-2024-rats-01-rats-01/)| Virtual | 27 Sep, 2024 | - | [slides](https://datatracker.ietf.org/meeting/interim-2024-rats-01/materials/slides-interim-2024-rats-01-sessa-can-rats-architecture-help-in-security-analysis-of-attestation-frameworks-00), [video](https://youtu.be/iXZPy77olRA?t=2506) |
-| [Confidential Computing MC](https://lpc.events/event/18/sessions/194/#20240920) @ [Linux Plumbers Conference (LPC)](https://lpc.events/event/18/) | Vienna, Austria | 20 Sept, 2024 | [Linux Foundation](https://www.linuxfoundation.org/) | [abstract](https://lpc.events/event/18/contributions/1866/), [slides](https://lpc.events/event/18/contributions/1866/attachments/1641/3394/20240920_LPC.pdf), [video](http://www.youtube.com/watch?v=rNahRtoP6Fg) |
-| [PAVeTrust](https://pavetrust.github.io/) with [FM2024](https://www.fm24.polimi.it/)| Milan, Italy | 9 Sept, 2024 | [TBTL](https://tbtl.com/) | slides |
-| Invited talk at [Arm](https://www.arm.com/) | Cambridge, UK | 30 Aug, 2024 | [EuroProofNet](https://europroofnet.github.io/) | [slides](https://www.researchgate.net/publication/383658019_Presentation_Attested_TLS_for_Confidential_Computing) |
-| Research visit at [Heriot-Watt University](https://www.hw.ac.uk/) | Edinburgh, UK | 26-28 Aug, 2024 | [EuroProofNet](https://europroofnet.github.io/) | - |
-| CCC Attestation SIG | Virtual | 27 August, 2024 | - | [video](https://youtu.be/lVULCFkdM20?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=516) |
-| CCC Attestation SIG | Virtual | 30 July, 2024 | - | [video](https://youtu.be/tsxdCsMF_yI?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=961) |
-| [IETF 120](https://www.ietf.org/meeting/120/) | Vancouver, Canada | 22-26 July, 2024 | [CCC](https://confidentialcomputing.io/) | [Tutorial plan](https://mailarchive.ietf.org/arch/msg/120attendees/5b5Zs7v-1X0IWPyNlo-srSqEu9I/), <br> [Tutorial slides](https://www.researchgate.net/publication/382489639_Presentation_Interactive_Tutorial_Attested_TLS_and_Formalization), <br> [Confidential workloads slides](https://www.researchgate.net/publication/382591631_Presentation_Overview_of_Attested_TLS), <br> [UFMRG slides](https://datatracker.ietf.org/meeting/120/materials/slides-120-ufmrg-towards-formal-analysis-of-attested-tls) and [video](https://youtu.be/xdJm9JgfLaw?list=PLC86T-6ZTP5j9uBe9CSYa7zlVRl7NwPyN&t=3324)|
-| [IETF 120 Hackathon](https://www.ietf.org/meeting/hackathons/120-hackathon/) | Vancouver, Canada | 20-21 July, 2024 | [CCC](https://confidentialcomputing.io/) | [Hackathon project](https://wiki.ietf.org/en/meeting/120/hackathon#formal-analysis-of-attested-tls-for-confidential-computing), [slides](https://datatracker.ietf.org/meeting/120/materials/slides-120-hackathon-sessd-formal-analysis-of-attested-tls-for-confidential-computing), [demo](https://wiki.ietf.org/en/meeting/120/hackathon/hackdemo) and [video](https://youtu.be/uuj5GLbHEDI?list=PLC86T-6ZTP5j9uBe9CSYa7zlVRl7NwPyN&t=4441) |
-| CCC Attestation SIG | Virtual | 16 July, 2024 | - | [video](https://youtu.be/4y0C0JACk0U?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=357) |
-| [17th Interaction and Concurrency Experience (ICE)](https://www.discotec.org/2024/ice) | Groningen, The Netherlands | 21 June, 2024 | partly by [Deepvertise](https://deepvertise.com/) and [DISCOTEC](https://www.discotec.org/2024/) organizers| [slides](https://www.researchgate.net/publication/381609008_Presentation_Towards_Formal_Verification_of_Attested_TLS_Potential_Replay_Attacks_on_RA-TLS_Oral_communication) |
-| [Dresden Science Night 2024](https://www.wissenschaftsnacht-dresden.de/en/) | Dresden, Germany | 14 June, 2024 | - | [demo](https://www.wissenschaftsnacht-dresden.de/en/events/detailed-view/confidential-computing-13160) |
-| [Output 2024](https://output-dd.de/) | Dresden, Germany | 13 June, 2024 | - | [lecture](https://output-dd.de/blog/project-post/confidential-computing-attested-tls-and-formalization/) [demo](https://output-dd.de/blog/project-post/confidential-computing/) |
-| [Confidential Computing Summit 2024](https://www.confidentialcomputingsummit.com/) (presented by Thomas Fossati) | San Francisco, USA | 5-6 June, 2024 | - | [abstract](https://www.confidentialcomputingsummit.com/session/attested-tls-and-formalization) [slides](https://drive.google.com/file/d/14fEukyVyVoPWzzOjShiMujXuRFeZ5Jrp/view) [video](https://youtu.be/52mfwmpw4_8) |
-| CCC Attestation SIG | Virtual | 4 June, 2024 | - | [video](https://youtu.be/pcBQm0inGrE?t=495) |
-| [Hackathon on Lightweight IoT Security](https://parishackathon.lakewg.org/) | Paris, France | 21-22 May, 2024 | [nuant](https://www.nuant.com/) | [side meeting](https://openwsn.atlassian.net/wiki/spaces/LAKE/pages/2355789825/Interactive+tutorial+Towards+formal+verification+of+attested+TLS) [slides](https://www.researchgate.net/publication/380734475_Towards_Formal_Verification_of_Attested_TLS) |
-| [Attested TLS workshop](https://hackmd.io/@A_TVjSksQxWv7wvs1Ghhiw/r1BdwS3xC) @ [Linaro Connect](https://www.linaro.org/connect/) | Madrid, Spain | 16-17 May, 2024 | [nuant](https://www.nuant.com/) | [slides1](https://github.com/tls-attestation/materials/blob/main/lc24/Formalization-Usama.pdf) [video1](https://youtu.be/TCLqdDrXSXE?t=119) [slides2](https://github.com/tls-attestation/materials/blob/main/lc24/Intro.pdf) [video2](https://youtu.be/btQ--08Ock8?t=621) [minutes](https://github.com/tls-attestation/materials/tree/main/lc24#minutes)|
-| [2024 OCP Regional Summit](https://2024ocpregional.fnvirtual.app/) (co-presented with Yogesh Deshpande) | Lisbon, Portugal | 24-25 April, 2024 | [Swisstronik](https://swisstronik.com/) and [softwEre education](https://softwere.education/) | [slides](https://drive.google.com/file/d/1YkbbvTVgJID8EBXYmVJ3LzNCW41qSyuc/view) [video](https://www.youtube.com/watch?v=KUkL1SvGTS8) |
-| [11th Workshop on Horn Clauses for Verification and Synthesis](https://www.sci.unich.it/hcvs24/) | Luxembourg | 7 April, 2024 | [CCC](https://confidentialcomputing.io/)/[Veraison](https://github.com/veraison) | slides |
-| [2024 Annual Meeting of the WG "Formal Methods in Security"](https://gtmfs2024.sciencesconf.org/) | Saint Pierre d’Oléron, France | 3-5 April, 2024 | [CPEC](https://www.perspicuous-computing.science/) | [slides](https://gtmfs2024.sciencesconf.org/data/pages/usama.pdf) |
-| [NSA Symposium on Hot Topics in the Science of Security (HotSoS) 2024](https://cps-vo.org/group/hotsos) | Virtual | 3 April, 2024 | - | [slides](https://sos-vo.org/sites/sos-vo.org/files/2024-04/Usama_HotSoS2024_Presentation.pdf) [video](https://youtu.be/19qREfmk29c) |
-| [EuroProofNet Tutorial on Usable Formal Methods for Security of Systems](https://europroofnet.github.io/wg3-dresden24/) | Dresden, Germany | 28 March, 2024 | - | [slides](https://europroofnet.github.io/_pages/WG3/Dresden24/Slides/28-06-MuhammadUsama-Sardar.pdf) [video](https://www.youtube.com/watch?v=ZCL8y_2FAk4) |
-| Crypto Forum Research Group (CFRG) @ [IETF Meeting 119](https://www.ietf.org/meeting/119/) | Brisbane, Australia (Virtual) | 18 March, 2024 | - | [slides](https://datatracker.ietf.org/meeting/119/materials/slides-119-cfrg-formal-analysis-of-ra-tls-00) [video](https://youtu.be/FaC6OuLDMFE?t=6240) |
-| Poster presentation at CPEC Spring meeting | Saarbrucken, Germany | 15 March, 2024 | [CPEC](https://www.perspicuous-computing.science/) | poster |
-| Invited talk at [University of Luxembourg](https://wwwen.uni.lu/) | Luxembourg | 11-12 March, 2024 | [APSIA](https://www.uni.lu/snt-en/research-groups/apsia/) @ [University of Luxembourg](https://wwwen.uni.lu/)| slides |
-| Talk at [EZAG Colloquium](https://tu-dresden.de/ing/informatik/sya/professur-fuer-betriebssysteme/die-professur/ezag) | Dresden, Germany | 8 Feb, 2024 | - | [abstract](https://tu-dresden.de/ing/informatik/sya/professur-fuer-betriebssysteme/die-professur/termine/echtzeit-ag/a-rollercoaster-ride-on-the-formal-analysis-of-attested-tls); slides |
-| CCC Attestation SIG | Virtual | 30 January, 2024 and 13 February, 2024 | - | [slides](https://github.com/CCC-Attestation/meetings/blob/main/materials/MuhammadUsamaSardar_Formal_RA-TLS.pdf) [video](https://youtu.be/onk1JTHhCkw?list=PLmfkUJc39uMhZsNGmpx-qD-uCoQyMglIp&t=76) |
-
-## Feedback/Comments/Critique/Contributions
-We would love to have your contributions and feedback (especially critique! yes, this is how the science progresses, but please be genuine!). Contact Muhammad Usama Sardar on CCC Slack Workspace, or by [email](https://tu-dresden.de/ing/informatik/sya/se/die-professur/beschaeftigte/muhammad-usama-sardar), or open an issue. 
-
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
