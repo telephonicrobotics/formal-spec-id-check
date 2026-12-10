@@ -6,26 +6,24 @@
 
 ### Main results
 
-| Property                   	        |  Outcome |
-| :--                		            | :--   |
-| G-RA1: Integrity of Evidence          | ✅    | 
-| G-RA2: Freshness of Evidence          | ✅    |
-| G-RA3: Secrecy of Attestation Keys    | ✅    |
-| G-C1: Compound Authentication         | ✅    |
-| G-C2: Agreement of All Parameters     | ✅    |
-| G1 : Correlation of Evidence to `gxy` | ✅    |
-| G2 : Correlation of Evidence to `kch` | ✅    |
-| G3 : Correlation of Evidence to `kc`  | ✅    |
+| Property                   	        | Prior claims | Our results |
+| :--                		            | :--   | :--   |
+| G-RA1: Integrity of Evidence          | ✅    | ✅ |
+| G-RA2: Freshness of Evidence          | ❌    | ✅ |
+| G-RA3: Secrecy of Attestation Keys    | ✅    | ✅ |
+| G-C1: Compound Authentication         | ❌    | ✅ |
+| G-C2: Agreement of All Parameters     | ❌    | ✅ | 
+| G1 : Correlation of Evidence to `gxy` | ✅    | ✅  |
+| G2 : Correlation of Evidence to `kch` | ❌    | ✅  |
+| G3 : Correlation of Evidence to `kc`  | ❌    | ✅  |
 
 <div align="left">
 
-### To run
+### To run from project root
 
-`proverif -lib tls-lib-simple.pvl -lib queries.pvl tls13-multiagent.pv`
+`proverif -lib ./TLS-a/tls-lib-simple.pvl -lib ./TLS-a/queries.pvl ./TLS-a/tls13-multiagent.pv`
 
 ### Verification results
-
-See [full diff](https://github.com/telephonicrobotics/formal-spec-id-check/commit/5f1db218eb4402437a18fef492061b6b419a7cbb) for specific changes to original model to achieve these results.
 
 ```ocaml
 --------------------------------------------------------------
@@ -127,6 +125,9 @@ Query event(ClientStateEvKc(ev,kc1)) &&
 
 --------------------------------------------------------------
 ```
+### Diff
+
+See [full commit diff](https://github.com/telephonicrobotics/formal-spec-id-check/commit/5f1db218eb4402437a18fef492061b6b419a7cbb) to see all changes made to the original model used to achieve the demonstrated results.
 
 ```diff
 --- original/tls-lib-simple.pvl
